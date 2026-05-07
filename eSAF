@@ -1,0 +1,66 @@
+import streamlit as st
+if use_h2_tax:
+    rows.append(("Green H₂ Tax Incentive (benefit)", -h2_tax_saving))
+if use_carbon_credit:
+    rows.append(("EGCX Carbon Credit (benefit)",     -cc_benefit))
+
+df = pd.DataFrame(rows, columns=["Component", "Total Cost ($)"])
+df["$/gallon"] = df["Total Cost ($)"] / esaf_gallons
+df["Share of Gross (%)"] = (df["Total Cost ($)"] / gross_cost * 100).round(1)
+
+# Style negative rows
+def color_neg(val):
+    try:
+        return "color: #22c55e; font-weight:bold" if float(str(val).replace("$","").replace(",","")) < 0 else ""
+    except Exception:
+        return ""
+
+styled = (
+    df.style
+    .format({
+        "Total Cost ($)": "${:,.2f}",
+        "$/gallon":       "${:.4f}",
+        "Share of Gross (%)": "{:.1f}%",
+    })
+    .map(color_neg, subset=["Total Cost ($)", "$/gallon"])
+    .set_properties(**{"text-align": "left"})
+)
+st.dataframe(styled, use_container_width=True, hide_index=True)
+
+# ── Bar chart ─────────────────────────────────
+st.subheader("📈 Cost Composition")
+
+positive_rows = [(k, v) for k, v in rows if v > 0]
+chart_df = pd.DataFrame(positive_rows, columns=["Component", "Cost ($)"])
+chart_df = chart_df.set_index("Component")
+st.bar_chart(chart_df)
+
+# ── Key quantities card ───────────────────────
+st.divider()
+st.subheader("⚗️ Process Quantities")
+
+q1, q2, q3, q4, q5 = st.columns(5)
+q1.metric("CO₂ feedstock",    f"{total_co2_ton:,.2f} t",
+          delta=f"{total_co2_ton*INDUSTRY_SHARE:.1f} t industry + {total_co2_ton*DAC_SHARE:.1f} t DAC",
+          delta_color="off")
+q2.metric("H₂ required",      f"{total_h2_kg:,.1f} kg")
+q3.metric("Water required",   f"{total_water_m3:,.1f} m³")
+q4.metric("Electricity (H₂)", f"{total_h2_kg * H2_ENERGY_KWH_PER_KG:,.0f} kWh")
+q5.metric("Hybrid energy cost", f"${HYBRID_ENERGY:.4f}/kWh")
+
+# ── Sensitivity notice ────────────────────────
+with st.expander("ℹ️ Methodology & Assumptions"):
+    st.markdown(f"""
+| Parameter | Value | Source |
+|---|---|---|
+| CO₂ intensity | {CO2_PER_GAL_KG} kg/gal | Document |
+| H₂ intensity | {H2_PER_GAL_KG} kg/gal | Document |
+| Water intensity | {WATER_PER_KG_H2} kg/kg H₂ | Document |
+| Electrolyser efficiency | {H2_ENERGY_KWH_PER_KG} kWh/kg H₂ | Hysata |
+| Solar cost | ${SOLAR_COST}/kWh | Document |
+| Wind cost | ${WIND_COST}/kWh | Document |
+| Hybrid formula | 70% Wind + 30% Solar | Document |
+| CO₂ supply mix | 70% Industry + 30% DAC | Document |
+| H₂ tax incentive | 45% × 60% of H₂ cost | Egyptian Green H₂ Law |
+| Carbon credit | EGCX market price | Egyptian Climate Exchange |
+    """)
